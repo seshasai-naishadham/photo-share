@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^python -m pytest tests/test_project\\.py -k cleanup -q$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

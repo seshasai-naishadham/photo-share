@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{TITLE}} | Photo Share</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <p class="eyebrow">A COLLECTION OF MOMENTS</p>
+      <h1>{{TITLE}}</h1>
+      <p class="metadata"><time datetime="{{CREATED}}">{{CREATED}}</time>
+        <span aria-hidden="true"> · </span>{{COUNT}} photos</p>
+      <p class="hint">Select a photo to view and download the original.</p>
+    </header>
+    <p id="status" role="status">Loading photos…</p>
+    <section id="gallery" class="gallery" aria-label="Photo gallery"></section>
+  </main>
+  <dialog id="lightbox" aria-label="Photo viewer">
+    <div class="viewer">
+      <div class="toolbar">
+        <p id="caption" aria-live="polite"></p>
+        <a id="download" class="action" download>Download original</a>
+        <button id="close" class="action" aria-label="Close photo viewer">Close</button>
+      </div>
+      <div class="viewer-content">
+        <button id="previous" class="arrow" aria-label="Previous photo">‹</button>
+        <img id="full-image" alt="">
+        <button id="next" class="arrow" aria-label="Next photo">›</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,1 @@
+"""Photo-sharing application package."""
