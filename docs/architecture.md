@@ -29,7 +29,7 @@ sequenceDiagram
 | `share_album.py` | Validate input, orchestrate local generation and upload. |
 | `src/gallery_generator.py` | Copy originals; create safe JSON and responsive site assets and thumbnails. |
 | `src/aws_manager.py` | Configure S3, upload files, check account identity and safely remove empty expired buckets. |
-| `src/scheduler.py` | Install a per-user hourly Windows task or Linux cron entry. |
+| `src/scheduler.py` | Install a per-user hourly Windows task, macOS LaunchAgent, or Linux cron entry. |
 | `cleanup.py` | Run an independently repeatable cleanup pass. |
 | S3 | Host public HTTP content and asynchronously expire objects. |
 

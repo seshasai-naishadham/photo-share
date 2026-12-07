@@ -33,17 +33,19 @@ See [architecture details](docs/architecture.md).
 
 - Python 3.12 and pip. On Windows install Python from
   [python.org](https://www.python.org/downloads/windows/) and enable the
-  Python launcher. On Linux install Python 3.12, its `venv` package, and pip
-  using your distribution's instructions.
+  Python launcher. On macOS install Python 3.12 from
+  [python.org](https://www.python.org/downloads/macos/). On Linux install
+  Python 3.12, its `venv` package, and pip using your distribution's instructions.
 - [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
 - An AWS account with billing enabled, an enabled commercial AWS Region, and
   IAM permissions below. S3 costs money; see **Costs**.
-- Windows Task Scheduler or a running Linux cron service and `crontab`.
-  Automatic scheduler installation currently supports Windows and Linux only.
+- Windows Task Scheduler, a macOS logged-in user session with `launchctl`, or
+  a running Linux cron service and `crontab`.
 - An internet connection and credentials that remain usable by the scheduled
   job. The computer must be on; on Windows the task normally runs only while
-  the creating user is logged in. Sleeping, being offline, expired credentials,
-  or a stopped scheduler delays cleanup.
+  the creating user is logged in. The macOS LaunchAgent also requires the user
+  to be logged in. Sleeping, being offline, expired credentials, or a stopped
+  scheduler delays cleanup.
 
 ## AWS account setup
 
@@ -141,7 +143,7 @@ are necessary for an S3 website.
 ## Installation
 
 Create a GitHub repository containing these files, then replace the URL below
-with your own repository URL:
+with your own repository URL. On macOS or Linux:
 
 ```sh
 git clone <your-repository-url> photo-share
@@ -192,7 +194,7 @@ Use a lowercase, hyphen-separated album name and a folder with JPG, JPEG, PNG,
 GIF, WebP, or HEIC photos. Subfolders are scanned recursively; symlinked files
 are excluded.
 
-Linux:
+macOS or Linux:
 
 ```sh
 python share_album.py --album-name "goa-trip" --source-path "/home/user/photos/goa"
@@ -256,10 +258,20 @@ Check `logs/app.log` for errors and skipped buckets. Inspect remaining buckets
 in the S3 console, including all versions and multipart uploads. If you choose
 to remove data manually, verify the bucket and contents first.
 
-On Windows, find the `PhotoShareCleanup-...` task in Task Scheduler. On Linux,
-inspect `crontab -l` for the `# photo-share-...` line. Remove the matching task
-or line only after all desired cleanup is complete. The hourly job is tied to
-this checkout and the Python executable used to publish.
+On Windows, find the `PhotoShareCleanup-...` task in Task Scheduler. On macOS,
+find the `com.photo-share.cleanup.*.plist` file in `~/Library/LaunchAgents`.
+To remove one after all desired cleanup is complete, replace the example label
+below with the exact filename (without `.plist`):
+
+```sh
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.photo-share.cleanup.REPLACE.plist"
+rm "$HOME/Library/LaunchAgents/com.photo-share.cleanup.REPLACE.plist"
+```
+
+On Linux, inspect `crontab -l` for the `# photo-share-...` line and remove only
+the matching line after cleanup is complete. The hourly job is tied to this
+checkout and the Python executable used to publish. On macOS it also runs at
+login; launchd may defer a run while the Mac is asleep.
 
 ## Testing and quality checks
 
@@ -282,7 +294,7 @@ deploy, use AWS credentials, or perform cleanup.
 | Credentials missing or expired | Run `aws sts get-caller-identity --profile photo-share`; refresh the profile and verify the scheduled user's access. |
 | Access denied when configuring bucket | Review the policy, SCPs, Region, and account/organization public access blocks. Do not weaken controls without approval. |
 | Bucket already exists | Retry. Bucket names include a random suffix but S3 names are global. |
-| Scheduler installation failed | Enable Windows Task Scheduler or install and start cron and `crontab` on Linux. Check permissions. |
+| Scheduler installation failed | Check Task Scheduler on Windows, the logged-in user session and `launchctl` on macOS, or cron and `crontab` on Linux. Check permissions and logs. |
 | Album URL gives 403 | Check public access restrictions and bucket policy; allow for AWS propagation. |
 | Album is incomplete | An upload failed or lifecycle began expiring objects. Check logs and recreate if needed. |
 | Bucket remains | Confirm its tags, expiry, objects, versions, scheduler, credentials and log. Cleanup intentionally never empties buckets. |

@@ -1,19 +1,74 @@
 """Tests for naming, generated content, scheduling, and safe cleanup."""
 
 import json
+import plistlib
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from subprocess import CalledProcessError, CompletedProcess
 from unittest.mock import Mock
 
 import pytest
 from botocore.exceptions import EndpointConnectionError
 from PIL import Image
 
+from src import scheduler
 from src.aws_manager import TAG_EXPIRES, TAG_MANAGED, AwsManager
 from src.config import Config
 from src.gallery_generator import build_gallery
 from src.utils import bucket_name, discover_photos
 
 NOW = datetime(2026, 12, 7, 12, 34, 56, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("loaded", [False, True])
+def test_macos_scheduler_installs_and_refreshes_launch_agent(
+    tmp_path, monkeypatch, loaded
+):
+    monkeypatch.setattr(scheduler.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(scheduler.shutil, "which", lambda _: "/bin/launchctl")
+    monkeypatch.setattr(scheduler.os, "getuid", lambda: 501, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(scheduler, "ROOT", tmp_path / "project with spaces")
+    monkeypatch.setattr(scheduler.sys, "executable", "/path with spaces/python")
+    run = Mock(return_value=CompletedProcess([], 0 if loaded else 1))
+    monkeypatch.setattr(scheduler.subprocess, "run", run)
+
+    scheduler.install_scheduler()
+
+    agents = list((tmp_path / "Library" / "LaunchAgents").glob("*.plist"))
+    assert len(agents) == 1
+    with agents[0].open("rb") as agent_file:
+        job = plistlib.load(agent_file)
+    assert job["ProgramArguments"] == [
+        "/path with spaces/python",
+        str(scheduler.ROOT / "cleanup.py"),
+    ]
+    assert job["StartInterval"] == 3600
+    assert job["RunAtLoad"] is True
+    label = job["Label"]
+    assert agents[0].stem == label
+    assert [call.args[0][1] for call in run.call_args_list] == (
+        ["print", "bootout", "bootstrap"] if loaded else ["print", "bootstrap"]
+    )
+    assert run.call_args.args[0] == [
+        "/bin/launchctl",
+        "bootstrap",
+        "gui/501",
+        str(agents[0]),
+    ]
+
+
+def test_macos_scheduler_surfaces_bootstrap_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(scheduler.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(scheduler.shutil, "which", lambda _: "/bin/launchctl")
+    monkeypatch.setattr(scheduler.os, "getuid", lambda: 501, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    run = Mock(
+        side_effect=[CompletedProcess([], 1), CalledProcessError(1, "launchctl")]
+    )
+    monkeypatch.setattr(scheduler.subprocess, "run", run)
+    with pytest.raises(CalledProcessError):
+        scheduler.install_scheduler()
 
 
 def test_bucket_names_are_valid_and_unique():

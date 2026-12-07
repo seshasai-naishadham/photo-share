@@ -1,11 +1,14 @@
-"""Install an hourly, per-user cleanup job on Windows or Linux."""
+"""Install an hourly, per-user cleanup job on Windows, macOS, or Linux."""
 
 import hashlib
+import os
 import platform
+import plistlib
 import shlex
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from src.config import ROOT
 
@@ -36,6 +39,43 @@ def install_scheduler() -> None:
             capture_output=True,
             text=True,
         )
+    elif system == "Darwin":
+        executable = shutil.which("launchctl")
+        if not executable:
+            raise RuntimeError("macOS launchctl was not found")
+        label = f"com.photo-share.cleanup.{identity}"
+        domain = f"gui/{os.getuid()}"
+        agent = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        current = subprocess.run(
+            [executable, "print", f"{domain}/{label}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if current.returncode == 0:
+            subprocess.run(
+                [executable, "bootout", f"{domain}/{label}"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        with agent.open("wb") as agent_file:
+            plistlib.dump(
+                {
+                    "Label": label,
+                    "ProgramArguments": [sys.executable, script],
+                    "RunAtLoad": True,
+                    "StartInterval": 3600,
+                },
+                agent_file,
+            )
+        subprocess.run(
+            [executable, "bootstrap", domain, str(agent)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
     elif system == "Linux":
         executable = shutil.which("crontab")
         if not executable:
@@ -61,5 +101,5 @@ def install_scheduler() -> None:
         )
     else:
         raise RuntimeError(
-            "Automatic scheduling is supported on Windows and Linux only"
+            "Automatic scheduling is supported on Windows, macOS, and Linux only"
         )
